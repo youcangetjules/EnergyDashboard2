@@ -12,6 +12,16 @@ Do not replace the in-app About changelog; that stays the versioned product hist
 
 ---
 
+## 2026-12-22
+
+### 21:32
+
+- Battery Analysis showed a flat line from 10 December: SOC 10%, no solar, no charging. The battery and panels had not stopped. The reporting had. The inverter's data stick sends its figures through Grott (a Docker container on this machine, 222.20.20.209), and Grott passes them on to Growatt's cloud. Grott stopped at 02:44 on 10 December, waiting on an upload to PVOutput that never answered. Nothing reached the cloud after that, and the dashboard kept storing the cloud's last answer as if it were new.
+- The Grott container was restarted at 21:30 and the stick reconnected within 20 seconds. No program code changed.
+- Read straight from the inverter tonight: SOC 9%, battery taking a 0.29 kW top-up, about 2 kW coming from the grid. The inverter's lifetime solar counter went from 22,294.8 kWh on 10 December to 22,344.7 kWh tonight, so the panels made about 50 kWh while the chart was flat.
+- The dashboard did not notice the repeated figures and raised no alarm. Logged as BUG-093-20261222-01, still open. The rows stored for 10 to 22 December are repeats of one reading, not measurements.
+- Still to do, and not done here: Grott's login to the MQTT broker is refused (it uses `mqadmin`), so the Grott feed to the dashboard is down and the cloud is the only source. Grott's own PVOutput upload is what stops it, and the dashboard already uploads to the same PVOutput system. The collector that starts at boot still has the old database address, 222.20.20.239, and has stored nothing since 27 November; it needs `sudo ./services/install-energy-collector.sh`.
+
 ## 2026-11-25
 
 ### 10:52

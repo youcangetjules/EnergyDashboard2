@@ -46,6 +46,7 @@ Opened is the day the bug was logged. Fixed is the day that fix shipped (the Abo
 
 | Day | Opened | Fixed | Still open |
 |-----|--------|-------|------------|
+| 2026-12-22 | 1 | 0 | 4 |
 | 2026-11-25 | 3 | 3 | 3 |
 | 2026-10-25 | 1 | 1 | 3 |
 | 2026-10-18 | 4 | 4 | 3 |
@@ -64,6 +65,22 @@ Opened is the day the bug was logged. Fixed is the day that fix shipped (the Abo
 | 2026-09-15 | 12 | 12 | 0 |
 
 ## <span style="color:red">Open</span>
+
+### <span style="color:red">BUG-093-20261222-01 — Twelve days of repeated Growatt numbers shown and stored as live, with no alarm</span>
+
+| Field | Value |
+|-------|--------|
+| **Opened** | 2026-12-22 21:32 (Europe/London) |
+| **Status** | open |
+| **Area** | Growatt live (`tabs/growatt.py`, `ui/cards.py`), logger (`growatt_readings`, `pv_string_voltage`), alarms, Battery Analysis |
+| **Version found** | 2.10.21 |
+| **Version fixed** | — |
+
+**Symptom:** Battery Analysis on 14 days drew a dead flat line from 10 December to 22 December: SOC 10%, no PV, no charge, load 0.61 kW. The top cards showed the same figures as live, and the Alarms button said 0. It looked as if the battery had stopped charging and the solar had stopped being used.
+
+**Cause:** The inverter's data stick reports through Grott, which passes the data on to Growatt's cloud. The Grott container stopped at 02:44:36 on 10 December, waiting for a reply from PVOutput that never came (Grott's own PVOutput upload has no time limit). From then on nothing reached Grott or the cloud. The cloud went on answering with the last figures it had. The dashboard stored that same answer as a new reading every 5 to 10 minutes: 2,796 rows in `growatt_readings` from 02:54 on 10 December are identical (SOC 10, battery 0, PV 0.0003 kW, grid −0.608 kW, load 0.6083 kW), and `pv_string_voltage` holds the same 21.6 V and 13.8 V night reading for every slot since. The only test for an inverter that has stopped reporting is the word the cloud sends in its own `lost` / `status` field (`_growatt_inverter_comms_lost`). Nothing checks how old the cloud's figures are, or that they have stopped changing. What the cloud sent in that field during the outage is not confirmed. Grott's MQTT feed was already down before this, because EMQX refuses Grott's login (`mqadmin`), so the cloud was the only source in use.
+
+**Resolution:** Empty while open. The Grott container was restarted at 21:30 on 22 December and live frames are arriving again. The dashboard still needs to tell a repeated cloud answer from a fresh one: do not store it as a new reading, show the gap as a gap, and raise the inverter alarm. The rows already stored for 10 to 22 December are repeats, not measurements, and are still in the tables.
 
 ### <span style="color:red">BUG-054-20260923-09 — Dashboard segmentation fault during Qt property update</span>
 
