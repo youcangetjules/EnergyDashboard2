@@ -14,6 +14,17 @@ Do not replace the in-app About changelog; that stays the versioned product hist
 
 ## 2026-12-22
 
+### 22:00
+
+- Version 2.10.22. The dashboard can now tell when Growatt is repeating its last reading instead of giving a new one. If every live figure in Growatt's answer is the same for 30 minutes, the top cards show Comms lost, the Inverter not talking alarm is raised, and nothing is stored or sent to PVOutput until a new reading arrives. The charts show that time as a gap. The background collector follows the same rule. (BUG-093)
+- The rule was run over every stored Growatt row from 7 November to tonight (30,860 rows). It picks out one stretch: the 10 to 22 December outage, flagged 33 minutes in. A first version also flagged 25 and 27 November. Those were real readings: the older Growatt login rounds power to 0.1 kW, and a steady load read the same for 45 to 80 minutes. Answers that coarse are now left alone.
+- Growatt's own offline flag was only understood as a word. It is now read when it arrives as true or false. Whether Growatt sent that flag during the outage is not known.
+- Found on the way and not fixed: PV String Charge adds up today's kWh by joining one stored lot to the next, however far apart they are, and carries the last lot on to now. Across a hole that is a guess, not a measurement. The page now says so while Growatt is repeating a reading. Logged as BUG-094, open.
+- Not changed: the rows already stored for 10 to 22 December. They are repeats of one reading and still draw as a flat line. Grott's settings were not touched, so its own PVOutput upload can stop it again.
+- The running dashboard and the running collector are still the old version until they are restarted. The fix was tested with stand-ins for the cloud and the database, not against the live app.
+- Correction to the 21:32 note below: "raised no alarm" went further than the evidence. The screenshot shows the top cards with figures rather than Comms lost, so the dashboard had not flagged the inverter. The count on the Alarms button cannot be read, and the app keeps no alarm history after it closes, so other alarms may have been sounding.
+- A mistake made while diagnosing, and put right: a test script at 21:26 loaded the app's logging code, which trimmed the dashboard's console log (`~/.energy_dashboard_console.jsonl`) to its last 5,000 lines. The full log was copied back from the copy the running dashboard still held open. Because of that swap, the running dashboard's new lines do not reach the file until the app is restarted. Test scripts now run with a scratch home folder so they cannot touch the real log or settings.
+
 ### 21:32
 
 - Battery Analysis showed a flat line from 10 December: SOC 10%, no solar, no charging. The battery and panels had not stopped. The reporting had. The inverter's data stick sends its figures through Grott (a Docker container on this machine, 222.20.20.209), and Grott passes them on to Growatt's cloud. Grott stopped at 02:44 on 10 December, waiting on an upload to PVOutput that never answered. Nothing reached the cloud after that, and the dashboard kept storing the cloud's last answer as if it were new.

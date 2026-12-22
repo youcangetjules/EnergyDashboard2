@@ -1665,9 +1665,17 @@ def _growatt_physical_str(val):
 
 
 def _growatt_inverter_comms_lost(status) -> tuple[bool, str]:
-    """True when Growatt cloud reports the inverter is not talking (e.g. mix.status.lost)."""
+    """True when Growatt cloud reports the inverter is not talking (e.g. mix.status.lost).
+
+    ``lost`` is a word on the older cloud login ("mix.status.lost") and a
+    true/false flag on the Open API device list. The Open API mapping turns
+    the flag into the text "True"/"False", so a true flag is read here too.
+    """
     if not isinstance(status, dict):
         return False, ""
+    flag = status.get("lost")
+    if flag is True or str(flag).strip().lower() == "true":
+        return True, "offline"
     raw = status.get("lost") or status.get("status") or ""
     reason = _growatt_physical_str(raw)
     if reason == "—":

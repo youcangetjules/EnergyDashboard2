@@ -46,7 +46,7 @@ Opened is the day the bug was logged. Fixed is the day that fix shipped (the Abo
 
 | Day | Opened | Fixed | Still open |
 |-----|--------|-------|------------|
-| 2026-12-22 | 1 | 0 | 4 |
+| 2026-12-22 | 2 | 1 | 4 |
 | 2026-11-25 | 3 | 3 | 3 |
 | 2026-10-25 | 1 | 1 | 3 |
 | 2026-10-18 | 4 | 4 | 3 |
@@ -66,21 +66,21 @@ Opened is the day the bug was logged. Fixed is the day that fix shipped (the Abo
 
 ## <span style="color:red">Open</span>
 
-### <span style="color:red">BUG-093-20261222-01 — Twelve days of repeated Growatt numbers shown and stored as live, with no alarm</span>
+### <span style="color:red">BUG-094-20261222-02 — PV String Charge counts energy across stretches with no readings</span>
 
 | Field | Value |
 |-------|--------|
-| **Opened** | 2026-12-22 21:32 (Europe/London) |
+| **Opened** | 2026-12-22 22:01 (Europe/London) |
 | **Status** | open |
-| **Area** | Growatt live (`tabs/growatt.py`, `ui/cards.py`), logger (`growatt_readings`, `pv_string_voltage`), alarms, Battery Analysis |
-| **Version found** | 2.10.21 |
+| **Area** | Physical Plant → PV String Charge (`tabs/pv_string_charge.py`: `_integrate_kwh`, `_cumulative_kwh`, `_today_totals`) |
+| **Version found** | 2.10.22 (present before; found by reading the code while fixing BUG-093) |
 | **Version fixed** | — |
 
-**Symptom:** Battery Analysis on 14 days drew a dead flat line from 10 December to 22 December: SOC 10%, no PV, no charge, load 0.61 kW. The top cards showed the same figures as live, and the Alarms button said 0. It looked as if the battery had stopped charging and the solar had stopped being used.
+**Symptom:** Not yet seen on screen; found in the code. The kWh for each string (the cards and the cumulative chart) is worked out by joining each stored 2-minute lot to the next one, however far apart they are. On today's view the last lot is also carried on to the present moment. If readings stop for hours in daylight, the page goes on adding energy at the last power it had, and shows it as the day's total without saying it is a guess.
 
-**Cause:** The inverter's data stick reports through Grott, which passes the data on to Growatt's cloud. The Grott container stopped at 02:44:36 on 10 December, waiting for a reply from PVOutput that never came (Grott's own PVOutput upload has no time limit). From then on nothing reached Grott or the cloud. The cloud went on answering with the last figures it had. The dashboard stored that same answer as a new reading every 5 to 10 minutes: 2,796 rows in `growatt_readings` from 02:54 on 10 December are identical (SOC 10, battery 0, PV 0.0003 kW, grid −0.608 kW, load 0.6083 kW), and `pv_string_voltage` holds the same 21.6 V and 13.8 V night reading for every slot since. The only test for an inverter that has stopped reporting is the word the cloud sends in its own `lost` / `status` field (`_growatt_inverter_comms_lost`). Nothing checks how old the cloud's figures are, or that they have stopped changing. What the cloud sent in that field during the outage is not confirmed. Grott's MQTT feed was already down before this, because EMQX refuses Grott's login (`mqadmin`), so the cloud was the only source in use.
+**Cause:** `_integrate_kwh` and `_cumulative_kwh` use the full time between two lots with no limit, and `_today_totals` holds the last lot through now. Before 2.10.22 a repeated cloud answer was stored as new lots, which gave the same result by a different route.
 
-**Resolution:** Empty while open. The Grott container was restarted at 21:30 on 22 December and live frames are arriving again. The dashboard still needs to tell a repeated cloud answer from a fresh one: do not store it as a new reading, show the gap as a gap, and raise the inverter alarm. The rows already stored for 10 to 22 December are repeats, not measurements, and are still in the tables.
+**Resolution:** Empty while open. From 2.10.22 the page says when it is showing a repeated reading and that today's kWh is not measured for that stretch. The sum itself is unchanged.
 
 ### <span style="color:red">BUG-054-20260923-09 — Dashboard segmentation fault during Qt property update</span>
 
@@ -141,6 +141,22 @@ Opened is the day the bug was logged. Fixed is the day that fix shipped (the Abo
 ---
 
 ## <span style="color:green">Fixed</span>
+
+### <span style="color:green">BUG-093-20261222-01 — Twelve days of repeated Growatt numbers shown and stored as live</span>
+
+| Field | Value |
+|-------|--------|
+| **Opened** | 2026-12-22 21:32 (Europe/London) |
+| **Status** | fixed (2026-12-22 22:01); the rows stored during the outage are still in the tables |
+| **Area** | Growatt live (`tabs/growatt.py`, `ui/cards.py`), logger (`growatt_readings`, `pv_string_voltage`, `pv_string_charge`), collector, alarms, Battery Analysis |
+| **Version found** | 2.10.21 |
+| **Version fixed** | 2.10.22 |
+
+**Symptom:** Battery Analysis on 14 days drew a dead flat line from 10 December to 22 December: SOC 10%, no PV, no charge, load 0.61 kW. The top cards showed the same figures as live, not Comms lost, so the dashboard had not flagged the inverter as not reporting. It looked as if the battery had stopped charging and the solar had stopped being used. (This entry first said the Alarms button read 0 and that no alarm was raised. The count on the button in the screenshot cannot be read, and the app keeps no alarm history after it closes, so that was not established and has been removed.)
+
+**Cause:** The inverter's data stick reports through Grott, which passes the data on to Growatt's cloud. The Grott container stopped at 02:44:36 on 10 December, waiting for a reply from PVOutput that never came (Grott's own PVOutput upload has no time limit). From then on nothing reached Grott or the cloud. The cloud went on answering with the last figures it had. The dashboard stored that same answer as a new reading every 5 to 10 minutes: 2,796 rows in `growatt_readings` from 02:54 on 10 December are identical (SOC 10, battery 0, PV 0.0003 kW, grid −0.608 kW, load 0.6083 kW), and `pv_string_voltage` holds the same 21.6 V and 13.8 V night reading for every slot since. The only test for an inverter that has stopped reporting is the word the cloud sends in its own `lost` / `status` field (`_growatt_inverter_comms_lost`). Nothing checks how old the cloud's figures are, or that they have stopped changing. What the cloud sent in that field during the outage is not confirmed. Grott's MQTT feed was already down before this, because EMQX refuses Grott's login (`mqadmin`), so the cloud was the only source in use.
+
+**Resolution:** `fetch/growatt_repeat.py` (`RepeatWatch`) compares the live figures of each cloud answer with the last. The same figures for 30 minutes across at least three answers means Growatt is repeating one reading. While that is so: `growatt_readings`, `pv_string_charge` and `pv_string_voltage` get no rows, nothing goes to PVOutput, the top cards show Comms lost, the Connectivity Growatt row shows Inverter offline, and the Inverter not talking alarm is raised (2 minutes after the rule trips, so about 35 minutes into an outage at one answer every 5 minutes). `services/energy_collector.py` uses the same rule. The cloud's `lost` flag is also read when it is true/false rather than a word. Run over all 30,860 stored rows from 7 November to 22 December, the rule picks out only this outage, 33 minutes in. An answer with no power figure finer than 10 W is not judged: the older login's 0.1 kW answers sat still for 45 to 80 minutes on 25 and 27 November while the house was being measured. Tested with stand-ins for the cloud, the database and the clock; not yet seen working in the running app, which needs a restart to load it. Left as it was: the 2,796 repeated rows for 10 to 22 December (and the matching string lots) are still stored and still draw as a flat line; the first half hour of any outage is still stored; Grott's own PVOutput upload, which is what stopped it, is unchanged.
 
 ### <span style="color:green">BUG-092-20261125-03 — Collector stays off after the app is reopened</span>
 

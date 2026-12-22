@@ -107,6 +107,12 @@ Out of day-to-day scope: `legacy/`, `growatt2mqtt/`, one-off split tooling, virt
 
 Newest first. Keep each entry short: context → decision → consequence.
 
+### 2026-12-22 — A repeated cloud answer is not a reading
+
+- **Context:** Grott stopped on 10 December, so nothing from the data stick reached Growatt. Growatt's cloud went on answering with its last figures. The dashboard stored that answer as a new row every 5 to 10 minutes for twelve days (about 2,800 rows) and showed it as live. A Grott frame has an arrival time, so its age is known. A cloud answer in this app has none that is read, so age could not be checked. The cloud's own `lost` flag was only read as a word, not as true/false.
+- **Decision:** `energy_dashboard/fetch/growatt_repeat.py` (`RepeatWatch`) compares the instantaneous figures of each cloud answer with the last. The same figures for 30 minutes across at least three answers means the cloud is repeating itself. `GrowattTab` runs it on `source="cloud"` bundles only and exposes `live_data_is_repeat()` and `live_comms_state()`. While it is true: no `growatt_readings`, `pv_string_charge` or `pv_string_voltage` row is written, nothing goes to PVOutput, the live banner shows Comms lost, and the existing `inverter_comms_lost` alarm fires. `services/energy_collector.py` uses the same class and skips its writes. An answer with no power figure finer than 10 W is not judged.
+- **Consequence:** Anything new that stores or uploads live Growatt data must check `live_data_is_repeat()` first. Do not add a second test for this; use `RepeatWatch`. Do not apply it to Grott or Modbus bundles: those are judged by frame age, and `DataLogger.log_growatt` still never skips a row because values look unchanged. Do not shorten the 30 minutes or judge answers rounded to 0.1 kW without checking stored rows first: on this house the longest live run of identical watt-level figures was 11 minutes, and 0.1 kW answers sat still for 45 to 80 minutes while live. Do not fill the gap or delete stored repeats from code; a hole in the table is the record that nothing was measured.
+
 ### 2026-11-25 — The collector's database is set from Setup, not by hand
 
 - **Context:** The collector reads its PostgreSQL address from its own settings file (`POWERMON_PG_*`). That file was only written when an install script ran. When the database moved to a new address, Setup → Database was changed but the collector kept the old address and stopped storing readings. The only fix was to edit the file by hand.

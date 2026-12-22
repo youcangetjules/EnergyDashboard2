@@ -50,6 +50,19 @@ and stack as separate rows. Dashboard alarms (database not logging, Grott MQTT l
 have their own Physical row under the inverter words; they also remain on the
 live banner (click for detail).</p>
 <p>
+<b>No new reading:</b> when nothing from the inverter is reaching Growatt
+(data stick offline, Grott stopped, broadband down), Growatt goes on giving
+its last reading. If every live figure in Growatt&rsquo;s answer is the same
+for 30 minutes, the dashboard treats the inverter as not reporting. The top
+cards show <b>Comms lost</b>, the status line says since when, the
+<b>Inverter not talking</b> alarm is raised, and nothing is stored or
+uploaded to PVOutput until a new reading arrives. The charts show that time
+as a gap. The first half hour is still stored, because it takes that long to
+be sure. &ldquo;Since&rdquo; is when this dashboard first got that reading;
+after a restart in the middle of an outage it is the restart. The check
+needs powers reported to the watt, which the Open API token gives. Grott and
+Modbus are judged by how recently a frame arrived instead.</p>
+<p>
 <b>System status</b> is the inverter’s work-mode code from Grott/cloud
 (<code>lost</code> / <code>status</code> / <code>pvstatus</code>) — not a fault
 word. On SPH/MIX hybrids the usual meanings are: 0 standby, 5 PV charging the

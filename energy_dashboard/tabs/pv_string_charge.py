@@ -619,6 +619,16 @@ class PvStringChargeTab(QWidget):
             self._draw_chart()
             return
 
+        # A repeated cloud answer is not a new reading: store no lot for it
+        # (string power or string volts). The kWh sums on this page still
+        # bridge the hole (BUG-094), so the page says so below.
+        gt = self.growatt_tab
+        if record_history and gt is not None and gt.live_data_is_repeat():
+            record_history = False
+            repeat_reason = gt.live_comms_state()[1]
+        else:
+            repeat_reason = ""
+
         pv1, pv2, ppv = _strings_to_kw(
             status.get("pPv1"), status.get("pPv2"), status.get("ppv"),
         )
@@ -662,6 +672,15 @@ class PvStringChargeTab(QWidget):
                 },
             )
         self._apply_estimate(est, status)
+        if repeat_reason and self._viewing_today():
+            self.lbl_mode.setText("Mode: inverter not reporting")
+            self.lbl_detail.setText(
+                f"Growatt is repeating one reading ({repeat_reason}). The cards "
+                "show that last reading, not the strings now. No lots are "
+                "stored until a new reading arrives. Today's kWh here still "
+                "counts on at that last reading, so it is not measured for "
+                "this stretch."
+            )
         if record_history:
             self._draw_chart()
 

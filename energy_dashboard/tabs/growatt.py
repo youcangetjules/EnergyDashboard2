@@ -21,6 +21,7 @@ from energy_dashboard.config import (
     normalize_growatt_priority,
 )
 from energy_dashboard.ui.styles import apply_combo_field_motif
+from energy_dashboard.fetch.growatt_repeat import RepeatWatch
 from energy_dashboard.fetch.grott_mqtt import (
     GrottMqttSubscriber,
     _merge_nonempty_dict,
@@ -255,6 +256,9 @@ class GrowattTab(QWidget):
         self._last_auth_key = None
         self._last_auth_time = None
         self._inverter_comms_lost = False
+        # Cloud answers only: tells a repeated answer from a new reading.
+        self._cloud_repeat = RepeatWatch()
+        self._cloud_repeat_state = None
         self._conn_method = "—"
         self._v1_pause_notice_active = False
         self._grott_status = "Grott MQTT not started"
@@ -1962,9 +1966,23 @@ class GrowattTab(QWidget):
         if not (gen and self._growatt_auth_stale(gen)):
             self.connect_btn.setEnabled(True)
 
+    def _comms_lost_state(self, status) -> tuple[bool, str]:
+        """(lost, reason) for the bundle on show.
+
+        Lost when Growatt says so, or when the cloud has gone on giving the
+        same reading (see ``fetch/growatt_repeat.py``).
+        """
+        lost, reason = _growatt_inverter_comms_lost(status)
+        if lost:
+            return True, reason
+        rep = self._cloud_repeat_state
+        if rep is not None and rep.repeated:
+            return True, rep.reason()
+        return False, reason
+
     def _update_inverter_comms_state(self, status) -> None:
         """Cloud login can succeed while the inverter itself is offline."""
-        lost, reason = _growatt_inverter_comms_lost(status)
+        lost, reason = self._comms_lost_state(status)
         self._inverter_comms_lost = lost
         if not self.api or not self.device_sn:
             return
@@ -2139,6 +2157,12 @@ class GrowattTab(QWidget):
     ):
         if not isinstance(status, dict):
             status = {}
+        # The repeat check belongs to the bundle on show. A Grott or Modbus
+        # bundle is judged by its own freshness, so it clears the flag but
+        # leaves the watch's memory of the last cloud answer alone.
+        self._cloud_repeat_state = (
+            self._cloud_repeat.note(status) if source == "cloud" else None
+        )
         self.mix_status_data = status
         info_d = mix_info if isinstance(mix_info, dict) else {}
         tot_d = mix_totals if isinstance(mix_totals, dict) else {}
@@ -3786,7 +3810,7 @@ class GrowattTab(QWidget):
         discharge = float(d.get('pdisCharge1', 0) or 0)
         charge = float(d.get('chargePower', 0) or 0)
         grid_power = growatt_live_grid_kw(d)
-        lost, reason = _growatt_inverter_comms_lost(d)
+        lost, reason = self._comms_lost_state(d)
         load = d.get('pLocalLoad')
         if load in (None, '', '--'):
             derived = grott_derive_load_kw(d)
@@ -3827,6 +3851,20 @@ class GrowattTab(QWidget):
     # into private attributes couples the pages: a rename here silently
     # breaks the caller, and unmanaged cloud polls burn the shared Open API
     # budget and can pause this page for 30 minutes.
+
+    def live_data_is_repeat(self) -> bool:
+        """True when the bundle on show is the cloud repeating one reading.
+
+        Nothing that stores or uploads live data should treat it as new.
+        """
+        rep = self._cloud_repeat_state
+        return bool(rep is not None and rep.repeated)
+
+    def live_comms_state(self) -> tuple[bool, str]:
+        """(lost, reason) for the bundle on show; (False, "") before any data."""
+        if not isinstance(self.mix_status_data, dict):
+            return False, ""
+        return self._comms_lost_state(self.mix_status_data)
 
     def get_grott_snapshot(self, *, allow_stale: bool = True):
         """Return ``(snapshot, stale)`` — raw Grott MQTT view, never API-patched."""

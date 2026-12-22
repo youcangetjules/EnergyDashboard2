@@ -201,8 +201,10 @@ ALARM_CATALOGUE: tuple[AlarmSpec, ...] = (
         "Inverter not talking",
         "Critical",
         "About 2 minutes",
-        "Growatt’s cloud says the inverter is offline. That is the kit itself "
-        "(Shine stick, display, LAN), not a chart in this app.",
+        "Growatt’s cloud says the inverter is offline, or has given the same "
+        "reading for half an hour, which means nothing new is reaching it. "
+        "That is the kit itself (Shine stick, Grott, LAN, inverter), not a "
+        "chart in this app.",
     ),
     AlarmSpec(
         "tasmota_mqtt_lost",
@@ -2338,7 +2340,7 @@ class AlarmMonitor:
             db_detail = "The database has not reported on the last check."
         inv_reason = str(fact.get("inverter_comms_reason") or "").strip()
         inv_detail = (
-            f"Growatt reports the inverter as {inv_reason}."
+            f"Growatt’s answer for the inverter: {inv_reason}."
             if inv_reason
             else "The inverter is reported offline."
         )
@@ -3027,9 +3029,9 @@ class AlarmMonitor:
         inv_bad = bool(fact["inverter_comms_lost"])
         reason = str(fact["inverter_comms_reason"] or "").strip()
         if inv_bad:
-            inv_detail = f"Growatt reports the inverter as {reason or 'offline'}."
+            inv_detail = f"Growatt’s answer for the inverter: {reason or 'offline'}."
         else:
-            inv_detail = "Growatt has not reported the inverter offline."
+            inv_detail = "No sign that the inverter has stopped reporting."
         inv_hold = self._wait_s("inverter_comms_lost", self.inverter_lost_hold_s)
         parts["inverter_comms_lost"] = (
             AlarmPart("Inverter is reported offline", inv_bad, inv_detail),
@@ -3272,10 +3274,12 @@ class AlarmMonitor:
                 severity="critical",
                 title=f"Inverter not talking ({reason})",
                 detail=(
-                    f"Growatt has reported the inverter as {reason} for "
-                    f"{dur_m:.0f} min. That is the kit on the roof/in the garage, "
-                    "not this app. Check the Shine stick, inverter display, and "
-                    "LAN. Grott will also go quiet until the stick publishes again."
+                    f"Growatt’s answer for the inverter: {reason}. The dashboard "
+                    f"has seen this for {dur_m:.0f} min. Nothing new from the "
+                    "inverter is reaching Growatt. That is the kit, not this "
+                    "app. Check the Shine stick, the inverter display, the LAN, "
+                    "and Grott if the stick reports through it: a stopped Grott "
+                    "cuts the stick off from Growatt as well."
                 ),
                 since_wall=self._mark_since("inverter_comms_lost", self._inv_lost_since),
                 now_wall=now,

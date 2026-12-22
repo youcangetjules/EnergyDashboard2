@@ -53,6 +53,13 @@ _APP_ABOUT_TEXT = (
 # new entry every time APP_VERSION_PATCH is bumped so the in-app history
 # stays in lock-step with the code.
 _APP_CHANGELOG = (
+    ("2.10.22", "2026-12-22", [
+        "When nothing from the inverter is reaching Growatt (stick offline, Grott stopped, broadband down), Growatt goes on giving its last reading. The dashboard now spots that: if every live figure in Growatt's answer is the same for 30 minutes, the top cards show Comms lost, the status line says since when, and the Inverter not talking alarm is raised. Before, the old reading was shown as live for as long as the outage lasted.",
+        "While Growatt is repeating a reading, nothing is stored and nothing is uploaded to PVOutput, so Battery Analysis and String voltage show a gap instead of a flat line. PV String Charge says when it is showing a repeated reading; its kWh for today still counts on at that last reading (logged as BUG-094, not fixed here). The background collector does the same. The first half hour of an outage is still stored, because it takes that long to be sure. Rows stored before this version are not changed: 10 to 22 December 2026 is still a flat line of one repeated reading.",
+        "Growatt's own offline flag is now understood when it arrives as true or false. It was only read as a word, so a true flag was missed.",
+        "Connectivity: the Growatt server row shows Inverter offline, with the reason, in the same cases. The alarm's text now names Grott as something to check, because a stopped Grott cuts the data stick off from Growatt.",
+        "Limit: the check needs powers reported to the watt, which the Open API token gives. Answers rounded to 0.1 kW (the older username and password login) are left alone, because a steady load can read the same for an hour at that resolution.",
+    ]),
     ("2.10.21", "2026-11-25", [
         "Opening the app starts the energy-collector again if Close App stopped it last time, so Setup no longer shows Collector stopped and HTTP broker unreachable after a restart. A Stop you press yourself is left alone.",
     ]),

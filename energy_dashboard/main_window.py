@@ -2381,6 +2381,11 @@ class EnergyDashboard(QMainWindow):
         d = gt.mix_status_data
         if not d:
             return
+        # Never persist a repeated cloud answer — that is what filled
+        # 10–22 Dec 2026 with 2,800 identical rows while nothing was
+        # reaching Growatt (BUG-093). The gap is the truth.
+        if gt.live_data_is_repeat():
+            return
         # Never persist a stale GROTT snapshot — that is what filled Aug 19
         # with hundreds of identical rows while the feed was frozen.
         try:
@@ -2429,6 +2434,9 @@ class EnergyDashboard(QMainWindow):
         status = getattr(gt, "mix_status_data", None) or {}
         totals = getattr(gt, "mix_totals_data", None) or {}
         if not status:
+            return
+        # A repeated cloud answer is not a reading to publish either.
+        if gt.live_data_is_repeat():
             return
         # Respect the same Grott-freshness guard as local DB logging.
         try:
@@ -2536,7 +2544,7 @@ class EnergyDashboard(QMainWindow):
             self._ban_grid.setStyleSheet("color: #6c7086;")
             self._set_banner_discharge_notes("", "")
             self.set_status(
-                f"Growatt inverter offline ({reason}) — live banner paused"
+                f"Growatt inverter not reporting ({reason}) — live banner paused"
             )
             return
 

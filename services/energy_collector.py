@@ -34,6 +34,7 @@ from energy_dashboard.db.mix_chart import (  # noqa: E402
     upsert_mix_chart_rows,
 )
 from energy_dashboard.db.logger import _sanitize_power_kw  # noqa: E402
+from energy_dashboard.fetch.growatt_repeat import RepeatWatch  # noqa: E402
 from energy_dashboard.ui.cards import (  # noqa: E402
     _growatt_fetch_mix_live,
     _growatt_open_api_v1_session,
@@ -442,6 +443,9 @@ def run_poll_loop(
     last_tasmota = 0.0
     last_growatt = 0.0
     last_chart = 0.0
+    # Tells a repeated Growatt cloud answer from a new reading (BUG-093).
+    growatt_repeat = RepeatWatch()
+    growatt_repeating = False
 
     def ensure_pg():
         if pg_conn_holder[0] is None:
@@ -476,9 +480,28 @@ def run_poll_loop(
                     growatt_err = growatt.last_error
                 else:
                     growatt_out = {k: v for k, v in g.items() if k != "status"}
-                    with conn.cursor() as cur:
-                        _write_growatt_pg(cur, g)
-                        _write_pv_string_charge_pg(cur, g.get("status") or {})
+                    rep = growatt_repeat.note(g.get("status") or {})
+                    if rep.repeated:
+                        # The cloud is repeating one reading: nothing is
+                        # reaching Growatt from the inverter. Store no row
+                        # for it; the gap in the table is the truth.
+                        growatt_err = (
+                            "Inverter not reporting: Growatt is repeating one "
+                            f"reading ({rep.reason()}). Nothing stored."
+                        )
+                        if not growatt_repeating:
+                            print(f"energy_collector: {growatt_err}", flush=True)
+                    else:
+                        if growatt_repeating:
+                            print(
+                                "energy_collector: Growatt is giving new "
+                                "readings again. Storing rows.",
+                                flush=True,
+                            )
+                        with conn.cursor() as cur:
+                            _write_growatt_pg(cur, g)
+                            _write_pv_string_charge_pg(cur, g.get("status") or {})
+                    growatt_repeating = rep.repeated
             elif prev.get("growatt") is not None:
                 growatt_out = prev.get("growatt")
                 growatt_err = prev.get("growatt_error")

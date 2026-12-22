@@ -4681,9 +4681,8 @@ class ConnectivityStatusTab(QWidget):
         inverter_lost = getattr(gt, "_inverter_comms_lost", False)
         lost_reason = ""
         if isinstance(getattr(gt, "mix_status_data", None), dict):
-            inverter_lost, lost_reason = _growatt_inverter_comms_lost(
-                gt.mix_status_data,
-            )
+            # Growatt's own offline flag, or the cloud repeating one reading.
+            inverter_lost, lost_reason = gt.live_comms_state()
         if gt.connect_btn.isEnabled() and gt.api and gt.device_sn:
             if inverter_lost:
                 state_key = "bad"
